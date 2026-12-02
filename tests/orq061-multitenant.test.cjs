@@ -47,7 +47,7 @@ function browser(search='?metaContractVersion=2', storage=new Map()) {
 }
 function ui(api, props={}, b=browser()) {
   const automation=()=>null, insights=()=>null, campaigns=()=>null;
-  const mod=load('src/app/pages/MarketingPage.tsx',{react,'react/jsx-runtime':runtime,'../../services/appApi':{AppApiError},'../../services/metaApi':api,'./meta.css':{},'./MetaAutomationSection':{MetaAutomationSection:automation},'./MetaCampaignSection':{MetaCampaignSection:campaigns},'./MetaInsightsSection':{MetaInsightsSection:insights}}, b.globals);
+  const mod=load('src/app/pages/MarketingPage.tsx',{react,'react/jsx-runtime':runtime,'../../services/appApi':{AppApiError},'../../services/metaApi':api,'../../services/whatsappEmbeddedSignup':{launchWhatsappEmbeddedSignup:async()=>{throw new Error('CANCELLED');}},'./meta.css':{},'./MetaAutomationSection':{MetaAutomationSection:automation},'./MetaCampaignSection':{MetaCampaignSection:campaigns},'./MetaInsightsSection':{MetaInsightsSection:insights}}, b.globals);
   const outer=mod.MarketingPage({organizationId:orgA,canManage:true,canReadAutomation:false,automationGrants:{},canReadInsights:false,canReadCampaigns:false,canWriteCampaigns:false,...props});
   return {outer,u:instance(outer),campaigns,insights,b};
 }

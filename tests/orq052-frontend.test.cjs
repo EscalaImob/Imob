@@ -36,7 +36,7 @@ const validUrl='https://www.instagram.com/oauth/authorize?state=fixture';
 const authorization=(url=validUrl)=>({authorizationUrl:url,expiresAt:'2099-01-01T00:00:00Z'});
 function transport(fetch){return load('src/services/metaApi.ts',{'../auth/session':{ensureValidAuthSession:async()=>({accessToken:'fixture-only'})},'./appApi':{AppApiError}},{fetch});}
 function marketing(api, props={}, assign=()=>{}) {
-  const mod=load('src/app/pages/MarketingPage.tsx',{react,'react/jsx-runtime':runtime,'../../services/appApi':{AppApiError},'../../services/metaApi':api,'./meta.css':{},'./MetaAutomationSection':{MetaAutomationSection:()=>null},'./MetaCampaignSection':{MetaCampaignSection:()=>null},'./MetaInsightsSection':{MetaInsightsSection:()=>null}},{location:{pathname:'/app/marketing/',assign}});
+  const mod=load('src/app/pages/MarketingPage.tsx',{react,'react/jsx-runtime':runtime,'../../services/appApi':{AppApiError},'../../services/metaApi':api,'../../services/whatsappEmbeddedSignup':{launchWhatsappEmbeddedSignup:async()=>{throw new Error('CANCELLED');}},'./meta.css':{},'./MetaAutomationSection':{MetaAutomationSection:()=>null},'./MetaCampaignSection':{MetaCampaignSection:()=>null},'./MetaInsightsSection':{MetaInsightsSection:()=>null}},{location:{pathname:'/app/marketing/',assign}});
   const outer=mod.MarketingPage({organizationId:org,canManage:true,canReadAutomation:false,automationGrants:{},canReadInsights:false,canReadCampaigns:false,canWriteCampaigns:false,...props});
   return {outer,u:instance(outer)};
 }
