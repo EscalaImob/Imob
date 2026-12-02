@@ -100,7 +100,7 @@ export function MetaCampaignSection({org,status,statusLoading,statusBusy,canWrit
     {statusLoading?<p role="status">Consultando contas de anúncios…</p>:!status?<p role="alert">Estado da conexão indisponível. Atualize a integração acima.</p>:!accounts.length?<p>Nenhuma conta de anúncios selecionada. Conecte a Meta e selecione uma conta Ads na seção de ativos; Página e Instagram não substituem a conta Ads.</p>:<p className="meta-muted">Conta Ads selecionada não equivale a autorização de gasto.</p>}
     {canWrite&&<div className="meta-d5-form">
       <fieldset disabled={!editable}>
-        <legend>1. Objetivo e conta de anúncios</legend><p>Captação de leads (objetivo interno). Moradia obrigatória; sem segmentação personalizada.</p>
+        <legend>1. Objetivo e conta de anúncios</legend><p>Objetivo: Tráfego (OUTCOME_TRAFFIC) para a landing page de captação do imóvel. A campanha, o conjunto e o anúncio são criados pausados. Moradia obrigatória; sem segmentação personalizada.</p>
         <label>Conta Ads<select value={hasAccount?assetId:""} onChange={e=>change(()=>{setAssetId(e.target.value);setPair("");setDestination("");setOptionPage(1);})}><option value="">Selecione uma conta</option>{accounts.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
         {hasAccount&&!canManageAds(status,assetId,now)&&<p className="meta-muted">Gestão de anúncios não verificada ou indisponível. Somente validação local de prévia, sem autorização de publicação.</p>}
       </fieldset>

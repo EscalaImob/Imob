@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AppApiError } from "../../services/appApi";
+import { launchWhatsappEmbeddedSignup } from "../../services/whatsappEmbeddedSignup";
 import {
-  getMetaStatus, revokeMetaConnection, selectMetaAssets, startMetaOAuth, testMetaConnection,
+  completeWhatsappEmbeddedSignup, getMetaStatus, revokeMetaConnection, selectMetaAssets, startMetaOAuth, testMetaConnection,
   readMetaConnectionsV2, listMetaConnectionsV2, selectMetaAssetsV2, testMetaConnectionV2, revokeMetaConnectionV2,
   type MetaConnectionRead, type MetaConnectionV2, type OAuthProduct, type CredentialState, type MetaConnection,
   type AssetType, type Availability, type Capability, type CapabilityKey, type ConnectionState, type MetaStatus,
@@ -97,8 +98,26 @@ function MarketingTenantPage({ organizationId, canManage, canReadAutomation, aut
   const [oauthChannel, setOAuthChannel] = useState<OAuthChannel>(null);
   const [selected, setSelected] = useState<string[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
+  const [esBusy, setEsBusy] = useState(false);
   const actionController = useRef<AbortController | null>(null);
   useLayoutEffect(() => () => { actionController.current?.abort(); actionController.current = null; }, [organizationId, canManage]);
+  // ORQ140: WhatsApp Embedded Signup. The client connects its own WABA and number; the server exchanges the code.
+  async function connectOwnWhatsapp() {
+    const es = status?.whatsappEmbeddedSignup;
+    if (!es || esBusy || !canManage || status?.mode !== "live") return;
+    setEsBusy(true); setActionError(null); setNotice(null);
+    try {
+      const result = await launchWhatsappEmbeddedSignup(es);
+      await completeWhatsappEmbeddedSignup(organizationId, result);
+      setNotice("WhatsApp Business conectado. Selecione o número abaixo para ativar o atendimento.");
+      setLoading(true); setStatus(null); setRefresh((value) => value + 1);
+    } catch (failure) {
+      const reason = failure instanceof Error ? failure.message : "";
+      if (reason === "CANCELLED") setNotice("Cadastro do WhatsApp cancelado. Nenhuma conexão foi criada.");
+      else if (reason === "INCOMPLETE" || reason === "SDK_UNAVAILABLE") setActionError({ code: "EMBEDDED_SIGNUP_INCOMPLETE", message: "Não foi possível concluir o cadastro do WhatsApp. Tente novamente.", status: undefined });
+      else setActionError(errorDetails(failure));
+    } finally { setEsBusy(false); }
+  }
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
@@ -209,6 +228,12 @@ function MarketingTenantPage({ organizationId, canManage, canReadAutomation, aut
             <button type="button" className="app-secondary-button" disabled={!canRevoke} onClick={() => void run("revoke")}>{busy === "revoke" ? "Revogando…" : "Revogar conexão"}</button>
           </div>
         </section>
+        {status.whatsappEmbeddedSignup && <section className="meta-panel" aria-labelledby="meta-es-title">
+          <h2 id="meta-es-title">WhatsApp Business da sua imobiliária</h2>
+          <p>Conecte o WhatsApp Business da sua própria empresa pelo cadastro oficial da Meta. Você entra com o seu Facebook, escolhe ou cria a sua conta do WhatsApp Business e o seu número. A Escala IMOB recebe acesso somente a esses ativos.</p>
+          {!canManage && <p className="meta-muted">Somente administradores da organização podem conectar o WhatsApp.</p>}
+          <div className="meta-actions"><button type="button" className="app-primary-button" disabled={!canManage || status.mode !== "live" || esBusy || !!busy} onClick={() => void connectOwnWhatsapp()}>{esBusy ? "Abrindo cadastro da Meta…" : "Conectar meu WhatsApp Business"}</button></div>
+        </section>}
         <section className="meta-panel"><h2>Capacidades da integração</h2><CapabilityList capabilities={status.capabilities} />
           {connection && <><h3>Capacidades da conexão</h3><CapabilityList capabilities={connection.capabilities} /></>}
           <p className="meta-muted">A disponibilidade é definida pelo servidor. Não concede autorização para envio, automação ou gestão de anúncios por si só.</p>

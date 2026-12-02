@@ -43,10 +43,17 @@ export interface MetaConnection {
   expiresAt: string | null;
   errorCode: string | null;
 }
+export interface WhatsappEmbeddedSignupConfig {
+  appId: string;
+  configId: string;
+  graphVersion: string;
+}
 export interface MetaStatus {
   connection: MetaConnection | null;
   capabilities: Capability[];
   mode: Mode;
+  /** Present only when the server enables WhatsApp Embedded Signup (Tech Provider). Public launch parameters. */
+  whatsappEmbeddedSignup?: WhatsappEmbeddedSignupConfig;
 }
 export interface OAuthStart {
   authorizationUrl: string;
@@ -129,9 +136,14 @@ const isConnection = (value: unknown): value is MetaConnection => isRecord(value
   && Array.isArray(value.scopes) && value.scopes.every((scope: unknown) => typeof scope === "string")
   && Array.isArray(value.assets) && value.assets.every(isAsset) && isCapabilityList(value.capabilities)
   && isNullableString(value.lastCheckedAt) && isNullableString(value.expiresAt) && isNullableString(value.errorCode);
+const isEmbeddedSignup = (value: unknown): value is WhatsappEmbeddedSignupConfig => isRecord(value)
+  && typeof value.appId === "string" && /^\d{1,64}$/u.test(value.appId)
+  && typeof value.configId === "string" && /^\d{1,64}$/u.test(value.configId)
+  && typeof value.graphVersion === "string" && /^v\d{1,2}\.\d+$/u.test(value.graphVersion);
 function isStatus(value: unknown): value is MetaStatus {
   return isRecord(value) && isMode(value.mode) && isCapabilityList(value.capabilities)
-    && (value.connection === null || isConnection(value.connection));
+    && (value.connection === null || isConnection(value.connection))
+    && (value.whatsappEmbeddedSignup === undefined || isEmbeddedSignup(value.whatsappEmbeddedSignup));
 }
 export async function getMetaStatus(organizationId: string, signal?: AbortSignal): Promise<MetaStatus> {
   const status = await requestMeta<unknown>(organizationId, "/meta/status", signal);
@@ -140,6 +152,7 @@ export async function getMetaStatus(organizationId: string, signal?: AbortSignal
 }
 export const listMetaConnections = (organizationId: string, signal?: AbortSignal) => requestMeta<{ items: MetaConnection[] }>(organizationId, "/meta/connections", signal);
 export const listMetaAssets = (organizationId: string, id: string, signal?: AbortSignal) => requestMeta<{ items: MetaAsset[] }>(organizationId, `${connectionPath(id)}/assets`, signal);
+export const completeWhatsappEmbeddedSignup = (organizationId: string, input: { code: string; wabaId: string; phoneNumberId: string }, signal?: AbortSignal) => requestMeta<unknown>(organizationId, "/meta/whatsapp/embedded-signup", signal, input);
 export const startMetaOAuth = (organizationId: string, channel: Channel | null, signal?: AbortSignal) => requestMeta<OAuthStart>(organizationId, "/meta/oauth/start", signal, { channel });
 export const selectMetaAssets = (organizationId: string, id: string, assetIds: string[], signal?: AbortSignal) => requestMeta<MetaConnection>(organizationId, `${connectionPath(id)}/assets`, signal, { assetIds });
 export const testMetaConnection = (organizationId: string, id: string, signal?: AbortSignal) => requestMeta<MetaConnection>(organizationId, `${connectionPath(id)}/test`, signal, {});
