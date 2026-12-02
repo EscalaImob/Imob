@@ -53,7 +53,7 @@ function errorDetails(error: unknown) {
 }
 // A response in test mode must never lead to a provider redirect. In live mode the
 // server alone checks OAuth configuration, flags and authorization before issuing the URL.
-type OAuthChannel = null | "instagram";
+type OAuthChannel = null | "instagram" | "whatsapp";
 function authorizationDestination(raw: string, expiresAt: string, channel: OAuthChannel): URL {
   const expiration = Date.parse(expiresAt);
   let url: URL;
@@ -65,6 +65,10 @@ function authorizationDestination(raw: string, expiresAt: string, channel: OAuth
   // Server remains responsible for the actual authorization endpoint and state.
   if (channel === "instagram" && !["https://www.instagram.com", "https://instagram.com"].includes(url.origin)) {
     throw new AppApiError("O servidor não retornou uma autorização Instagram válida.", "INVALID_API_RESPONSE");
+  }
+  // WhatsApp Business uses its own Facebook Login for Business configuration on facebook.com.
+  if (channel === "whatsapp" && !["https://www.facebook.com", "https://facebook.com"].includes(url.origin)) {
+    throw new AppApiError("O servidor não retornou uma autorização WhatsApp válida.", "INVALID_API_RESPONSE");
   }
   return url;
 }
@@ -196,10 +200,11 @@ function MarketingTenantPage({ organizationId, canManage, canReadAutomation, aut
             <legend>Tipo de conexão</legend>
             <label className="meta-select"><input type="radio" name="meta-oauth-channel" checked={oauthChannel === null} onChange={() => setOAuthChannel(null)} /> Facebook (fluxo existente)</label>
             <label className="meta-select"><input type="radio" name="meta-oauth-channel" checked={oauthChannel === "instagram"} onChange={() => setOAuthChannel("instagram")} /> Instagram Login (conta profissional)</label>
+            <label className="meta-select"><input type="radio" name="meta-oauth-channel" checked={oauthChannel === "whatsapp"} onChange={() => setOAuthChannel("whatsapp")} /> WhatsApp Business (Cloud API)</label>
           </fieldset>
           <p className="meta-muted" id="meta-oauth-help">Instagram Login depende de configuração e autorização do servidor. A seleção não conecta uma conta nem habilita mensagens, WhatsApp ou anúncios.</p>
           <div className="meta-actions">
-            <button type="button" className="app-primary-button" disabled={!canConnect} onClick={() => void run("connect")}>{busy === "connect" ? "Iniciando…" : oauthChannel === "instagram" ? "Conectar Instagram" : "Conectar Meta"}</button>
+            <button type="button" className="app-primary-button" disabled={!canConnect} onClick={() => void run("connect")}>{busy === "connect" ? "Iniciando…" : oauthChannel === "instagram" ? "Conectar Instagram" : oauthChannel === "whatsapp" ? "Conectar WhatsApp" : "Conectar Meta"}</button>
             <button type="button" className="app-secondary-button" disabled={!canTest} onClick={() => void run("test")}>{busy === "test" ? "Verificando…" : "Testar conexão"}</button>
             <button type="button" className="app-secondary-button" disabled={!canRevoke} onClick={() => void run("revoke")}>{busy === "revoke" ? "Revogando…" : "Revogar conexão"}</button>
           </div>
@@ -378,8 +383,8 @@ function MarketingTenantV2({ organizationId, canManage, canReadAutomation, autom
     {read?.version === 2 && !loading && <>
       <section className="meta-panel"><div className="meta-panel-heading"><h2>Nova conexão</h2><span className="meta-state">{connections.length} conexão(ões)</span></div><p className="meta-muted">A autorização depende da configuração, elegibilidade e permissões do servidor. Não habilita mensagens ou anúncios.</p>
         {!canManage && <p>Acesso somente para leitura.</p>}
-        <fieldset disabled={!writable}><legend>Produto OAuth</legend><label className="meta-select"><input type="radio" name="meta-v2-channel" checked={channel === null} onChange={() => setChannel(null)} /> Facebook (fluxo manual)</label><label className="meta-select"><input type="radio" name="meta-v2-channel" checked={channel === "instagram"} onChange={() => setChannel("instagram")} /> Instagram Login (conta profissional)</label></fieldset>
-        <div className="meta-actions"><button type="button" className="app-primary-button" disabled={!writable} onClick={() => void run("connect")}>{busy?.action === "connect" ? "Iniciando…" : channel === "instagram" ? "Conectar Instagram" : "Conectar Facebook"}</button></div>
+        <fieldset disabled={!writable}><legend>Produto OAuth</legend><label className="meta-select"><input type="radio" name="meta-v2-channel" checked={channel === null} onChange={() => setChannel(null)} /> Facebook (fluxo manual)</label><label className="meta-select"><input type="radio" name="meta-v2-channel" checked={channel === "instagram"} onChange={() => setChannel("instagram")} /> Instagram Login (conta profissional)</label><label className="meta-select"><input type="radio" name="meta-v2-channel" checked={channel === "whatsapp"} onChange={() => setChannel("whatsapp")} /> WhatsApp Business (Cloud API)</label></fieldset>
+        <div className="meta-actions"><button type="button" className="app-primary-button" disabled={!writable} onClick={() => void run("connect")}>{busy?.action === "connect" ? "Iniciando…" : channel === "instagram" ? "Conectar Instagram" : channel === "whatsapp" ? "Conectar WhatsApp" : "Conectar Facebook"}</button></div>
       </section>
       {!connections.length && <section className="meta-panel"><p>Nenhuma conexão registrada para esta organização.</p></section>}
       {connections.map(c => <section className="meta-panel" key={c.id} aria-label={`Conexão ${c.id}`}>
