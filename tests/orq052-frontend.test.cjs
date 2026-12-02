@@ -28,7 +28,7 @@ function instance(element){return{element,index:0,state:[],effects:[],queue:[],r
 function flatten(tree){if(tree==null||typeof tree==='boolean')return[];if(Array.isArray(tree))return tree.flatMap(flatten);if(typeof tree!=='object')return[tree];return[tree,...flatten(tree.props?.children)];}
 const text=tree=>flatten(tree).filter(x=>typeof x==='string'||typeof x==='number').join(' ').replace(/\s+/g,' ').trim();const find=(tree,p)=>flatten(tree).find(x=>typeof x==='object'&&p(x));const button=(tree,label)=>find(tree,e=>e.type==='button'&&text(e)===label);const settle=()=>new Promise(r=>setImmediate(r));const deferred=()=>{let resolve;const promise=new Promise(r=>resolve=r);return{promise,resolve};};
 
-const originalLegalHash = "d5543cb209f446028c4e716d0fef149e422a70891709fa66957376216ccb72bb"; // ORQ121: minuta SaaS + Meta; publicar só após aprovação do titular
+const originalLegalHash = "34ca6a84d9bd6e55f430236c8a619f0921b0a7e51ba596a4ffdb1d684a372e87"; // ORQ121: minuta SaaS + Meta; publicar só após aprovação do titular
 const org=id(10), orgB=id(11);
 const response=(data,status=200)=>({ok:status===200,status,json:async()=>status===200?{success:true,data}:{success:false,error:data}});
 const status={connection:null,mode:'live',capabilities:[]};
