@@ -136,3 +136,13 @@ test('MT29 callback list delayed: unmount before completion cannot clear origina
   const api=stub({readMetaConnectionsV2:async o=>{reads.push(o);return {version:2,status:statusA};},listMetaConnectionsV2:(o,s)=>{assert.equal(o,orgA);signal=s;return d.promise;}});
   const a=ui(api,{},b);a.u.render();await settle();assert.ok(signal);a.u.unmount();assert.equal(signal.aborted,true);const other=ui(api,{organizationId:orgB},b);await ready(other.u);d.resolve({contractVersion:2,items:[igA]});await settle();assert.equal(storage.get('escala.meta.v2.oauth-origin'),marker);assert.equal(b.globals.location.search,'?connection=success');equal(reads,[orgA]);assert.match(text(other.u.render()),/Selecione a organização que iniciou/);assert.doesNotMatch(text(other.u.render()),/Instagram A1 fictício/);other.u.unmount();
 });
+test('ORQ140 V2 WhatsApp connect: channel whatsapp, Facebook destination only, never an Instagram host',async()=>{
+  const starts=[];let url='https://www.facebook.com/v27.0/dialog/oauth?config_id=1';
+  const api=stub({startMetaOAuth:async(o,ch)=>{starts.push([o,ch]);return {authorizationUrl:url,expiresAt:'2099-01-01T00:00:00Z'};}});
+  let {u,b}=ui(api);let t=await ready(u);
+  const radio=flatten(t).filter(e=>e?.type==='input'&&e.props.name==='meta-v2-channel')[2];
+  radio.props.onChange();t=u.render();click(t,'Conectar WhatsApp');await settle();u.render();
+  equal(starts,[[orgA,'whatsapp']]);assert.equal(b.calls.length,1);assert.equal(new URL(b.calls[0]).origin,'https://www.facebook.com');u.unmount();
+  url='https://www.instagram.com/oauth/authorize';({u,b}=ui(api));t=await ready(u);flatten(t).filter(e=>e?.type==='input'&&e.props.name==='meta-v2-channel')[2].props.onChange();t=u.render();click(t,'Conectar WhatsApp');await settle();t=u.render();
+  assert.equal(b.calls.length,0);assert.match(text(t),/autorização WhatsApp válida/);u.unmount();
+});
