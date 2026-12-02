@@ -72,10 +72,10 @@ export function canManageAds(status: MetaStatus | null, assetId: string, now=Dat
   return !!(status?.mode==="live" && c?.mode==="live" && c.state==="connected" && c.expiresAt && Date.parse(c.expiresAt)>now && c.scopes.includes("ads_management") && asset && verified(asset.capabilities) && verified(c.capabilities) && verified(status.capabilities));
 }
 export function canConfirmCampaign(status: MetaStatus | null, grants: boolean, preview: CampaignPreview | null, draft: CampaignDraft | null, confirmed: boolean, now=Date.now()) {
-  return !!(grants && confirmed && preview?.valid && preview.canPublish && preview.mode==="live" && preview.blockingReason===null && Date.parse(preview.expiresAt)>now && draft && sameDraft(preview.draft,draft) && preview.summary.totalBudgetMinor===draft.budgetMinor && canManageAds(status,draft.assetId,now));
+  return !!(grants && confirmed && preview?.valid && preview.canPublish && (preview.mode==="live"||preview.mode==="test") && preview.blockingReason===null && Date.parse(preview.expiresAt)>now && draft && sameDraft(preview.draft,draft) && preview.summary.totalBudgetMinor===draft.budgetMinor && canManageAds(status,draft.assetId,now));
 }
 export function canPauseCampaign(status: MetaStatus | null, grants: boolean, campaign: Campaign, now=Date.now()) {
-  return grants && campaign.mode==="live" && campaign.canPause && canManageAds(status,campaign.draft.assetId,now);
+  return grants && (campaign.mode==="live"||campaign.mode==="test") && campaign.canPause && canManageAds(status,campaign.draft.assetId,now);
 }
 // Only a known rejection is definitive. Network/timeout/5xx/unexpected response: preserve command identity.
 export function ambiguousCampaignError(error: unknown) {
