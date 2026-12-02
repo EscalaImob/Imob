@@ -1,21 +1,28 @@
 import brandLogo from "../../assets/brand/escala-imob-white.png";
-import { LegalContent, legalDocuments, dataDeletionPath, WHATSAPP_DISPLAY, type LegalDocument } from "./LegalContent";
+import { LegalContent, legalDocuments, dataDeletionPath, WHATSAPP_DISPLAY, PRIVACY_EMAIL, LEGAL_UPDATED, COMPANY, type LegalDocument } from "./LegalContent";
 
 export type PublicLegalDocument = LegalDocument | "deletion";
 
 function DeletionInstructions() {
   return <>
-    <p>Esta página orienta como solicitar a exclusão de dados pessoais. A solicitação não é uma exclusão automática.</p>
-    <h2>Como solicitar</h2>
+    <p><strong>Última atualização:</strong> {LEGAL_UPDATED}.</p>
+    <p>Esta página explica como pedir a exclusão dos seus dados pessoais tratados pela Escala IMOB, marca operada por {COMPANY.name}, CNPJ {COMPANY.cnpj}. Esta página não coleta dados, e o pedido não é uma exclusão automática: ele é analisado antes de ser executado.</p>
+    <h2>1. Se você usou o site ou o Diagnóstico</h2>
     <ol>
-      <li>Entre em contato pelo canal de privacidade publicado na Política de Privacidade: WhatsApp <strong>{WHATSAPP_DISPLAY}</strong>.</li>
-      <li>Informe que deseja solicitar a exclusão de dados e indique, de forma sucinta, se a solicitação se refere ao site, ao diagnóstico ou a uma integração com a plataforma. Não envie senhas, tokens ou documentos sensíveis nesta mensagem inicial.</li>
-      <li>A solicitação deverá ser analisada pelo responsável pelo tratamento. Poderá ser necessário confirmar sua identidade e esclarecer quais dados estão envolvidos.</li>
+      <li>Envie um pedido para <strong>{PRIVACY_EMAIL}</strong> ou pelo WhatsApp <strong>{WHATSAPP_DISPLAY}</strong>, com o assunto “Exclusão de dados”.</li>
+      <li>Informe o nome e o e-mail ou WhatsApp usados no Diagnóstico. Não envie senhas, tokens nem documentos.</li>
+      <li>Podemos pedir uma confirmação simples de identidade. Respondemos em até 15 dias, informando o que foi excluído ou anonimizado e o que precisa ser conservado por obrigação legal.</li>
     </ol>
-    <h2>Análise da solicitação</h2>
-    <p>A exclusão será avaliada conforme aplicável, considerando os direitos do titular e as hipóteses legais de conservação. Esta página não coleta dados nem executa a exclusão.</p>
-    <p>Desconectar ou revogar uma integração não equivale à exclusão dos dados anteriormente tratados. Se necessário, solicite a análise desses dados pelo canal acima.</p>
-    <p>Consulte a <a href={legalDocuments.privacy.path}>Política de Privacidade</a> para informações sobre o tratamento e os direitos nela descritos.</p>
+    <h2>2. Se você conectou o Facebook, o Instagram ou o WhatsApp à Plataforma</h2>
+    <ol>
+      <li>Na Plataforma, em Integrações, revogue a conexão. Os tokens de acesso deixam de ser usados.</li>
+      <li>No Facebook, acesse Configurações e privacidade &gt; Configurações &gt; Apps e sites, localize o app da Escala IMOB e remova-o. No Instagram, o caminho é Configurações &gt; Apps e sites.</li>
+      <li>Para pedir também a exclusão dos dados já recebidos pela integração (leads, conversas e métricas), envie o pedido pelo e-mail acima, indicando a Página, a conta do Instagram ou o número do WhatsApp conectado.</li>
+    </ol>
+    <p>Revogar a integração interrompe o recebimento de novos dados, mas não apaga os dados recebidos antes. Para isso, faça o pedido do item 3 da seção anterior.</p>
+    <h2>3. Se você é lead ou contato de uma imobiliária ou corretor que usa a Plataforma</h2>
+    <p>Nesse caso, quem decide sobre seus dados é a imobiliária ou o corretor (controlador). Faça o pedido diretamente a eles. Se preferir, envie para <strong>{PRIVACY_EMAIL}</strong> e encaminharemos ao cliente responsável.</p>
+    <p>Consulte a <a href={legalDocuments.privacy.path}>Política de Privacidade</a> para mais informações sobre o tratamento e os seus direitos.</p>
   </>;
 }
 

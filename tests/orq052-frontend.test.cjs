@@ -28,7 +28,7 @@ function instance(element){return{element,index:0,state:[],effects:[],queue:[],r
 function flatten(tree){if(tree==null||typeof tree==='boolean')return[];if(Array.isArray(tree))return tree.flatMap(flatten);if(typeof tree!=='object')return[tree];return[tree,...flatten(tree.props?.children)];}
 const text=tree=>flatten(tree).filter(x=>typeof x==='string'||typeof x==='number').join(' ').replace(/\s+/g,' ').trim();const find=(tree,p)=>flatten(tree).find(x=>typeof x==='object'&&p(x));const button=(tree,label)=>find(tree,e=>e.type==='button'&&text(e)===label);const settle=()=>new Promise(r=>setImmediate(r));const deferred=()=>{let resolve;const promise=new Promise(r=>resolve=r);return{promise,resolve};};
 
-const originalLegalHash = "551645da5f6be9d6b1fa767999cfdcaf217ce3cc6da3f9bc7a94e702450dc346";
+const originalLegalHash = "d5543cb209f446028c4e716d0fef149e422a70891709fa66957376216ccb72bb"; // ORQ121: minuta SaaS + Meta; publicar só após aprovação do titular
 const org=id(10), orgB=id(11);
 const response=(data,status=200)=>({ok:status===200,status,json:async()=>status===200?{success:true,data}:{success:false,error:data}});
 const status={connection:null,mode:'live',capabilities:[]};
@@ -58,7 +58,7 @@ test('ORQ052 legal: original body byte-for-byte after heading abstraction; singl
     assert.equal(find(p,e=>e.type==='h1').props.id,'legal-page-title');assert.equal(find(modalTree,e=>e.props.role==='dialog').props['aria-modal'],'true');
     const content=(props)=>mod.LegalContent(props);const h2=content(pageContent.props), h3=content(modalContent.props);
     const expanded=(node)=>node.type(node.props);
-    assert.equal(text(expanded(h2)),text(expanded(h3)));assert.equal(flatten(expanded(h2)).filter(e=>e.type==='h2').length,doc==='privacy'?11:9);
+    assert.equal(text(expanded(h2)),text(expanded(h3)));assert.equal(flatten(expanded(h2)).filter(e=>e.type==='h2').length,doc==='privacy'?12:15);
     assert.equal(find(modalTree,e=>e.type==='a'&&e.props.href===mod.legalDocuments[doc].path).props.target,'_blank');m.unmount();
   }
   const del=page.LegalPage({document:'deletion'});const instructions=find(del,e=>typeof e.type==='function'&&e.type.name==='DeletionInstructions');const tree=instructions.type();assert.match(text(tree),/não é uma exclusão automática/);assert.match(text(tree),/\+55 48 9995-7901/);assert.match(text(tree),/não coleta dados/);assert.equal(find(tree,e=>['form','input','textarea','button'].includes(e.type)),undefined);
