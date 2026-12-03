@@ -108,8 +108,11 @@ function MarketingTenantPage({ organizationId, canManage, canReadAutomation, aut
     setEsBusy(true); setActionError(null); setNotice(null);
     try {
       const result = await launchWhatsappEmbeddedSignup(es);
-      await completeWhatsappEmbeddedSignup(organizationId, result);
-      setNotice("WhatsApp Business conectado. Selecione o número abaixo para ativar o atendimento.");
+      const completed = await completeWhatsappEmbeddedSignup(organizationId, result);
+      const registration = completed && typeof completed === "object" ? (completed as { whatsappRegistration?: unknown }).whatsappRegistration : undefined;
+      setNotice(registration === "failed"
+        ? "WhatsApp Business conectado, mas a Meta não confirmou o registro do número. Conclua o registro no WhatsApp Manager antes de ativar o atendimento."
+        : "WhatsApp Business conectado. Selecione o número abaixo para ativar o atendimento.");
       setLoading(true); setStatus(null); setRefresh((value) => value + 1);
     } catch (failure) {
       const reason = failure instanceof Error ? failure.message : "";
