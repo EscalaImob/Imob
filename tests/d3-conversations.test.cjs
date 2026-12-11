@@ -77,7 +77,7 @@ function ui(opts={}){
     closeConversation:(o,t,s)=>{calls.push(['close',o,t,s]);return Promise.resolve({...thread,status:'closed',canSend:false,sendBlockedReason:'CONVERSATION_CLOSED'});},
   };
   const meta={getMetaStatus:async()=>({connection:null,mode:'test',capabilities:[]}),requestMeta:async(o,p,s)=>{calls.push(['lookup',o,p,s]);return opts.lookup?opts.lookup(o,p,s):[];}};
-  const pageApi=load('src/app/pages/ConversationsPage.tsx',{react,'react/jsx-runtime':{jsx,jsxs:jsx,Fragment:'fragment'},'../../services/appApi':{AppApiError},'../../services/metaApi':meta,'../../services/conversationsApi':api,'./meta.css':{}},{setInterval:()=>1,clearInterval(){},confirm:()=>opts.confirm!==false,crypto:{randomUUID:()=>`fixture-${calls.length}`}});
+  const pageApi=load('src/app/pages/ConversationsPage.tsx',{react,'react/jsx-runtime':{jsx,jsxs:jsx,Fragment:'fragment'},'../../services/appApi':{AppApiError},'../../services/metaApi':meta,'../../services/conversationsApi':api,'../../services/crmApi':{listLeads:async()=>({items:[]})},'./meta.css':{}},{setInterval:()=>1,clearInterval(){},confirm:()=>opts.confirm!==false,crypto:{randomUUID:()=>`fixture-${calls.length}`}});
   const props={organizationId:org,membershipId:owner,canSend:true,canAssign:true,canReadMembers:false,canReadMeta:false,canReadContact:false,canReadOpportunity:false,canReadProperty:false,...opts.props};
   return{calls,pageApi,props,workspace:instance(pageApi.ConversationsPage(props))};
 }

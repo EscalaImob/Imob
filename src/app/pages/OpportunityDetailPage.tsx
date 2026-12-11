@@ -15,6 +15,8 @@ import { listTasks, type TaskListItem } from "../../services/productivityApi";
 import { listVisits, type VisitListItem } from "../../services/visitsApi";
 import { listProperties, type PropertyListItem } from "../../services/propertiesApi";
 import { formatInTimeZone } from "../timezone";
+import { CrmChatPanel } from "../components/CrmChatPanel";
+import type { ReactNode } from "react";
 
 interface Props {
   organizationId: string;
@@ -28,6 +30,14 @@ interface Props {
   canUpdateVisit: boolean;
   canReadProperties: boolean;
   canCreateProperty: boolean;
+  // CRM omnichannel chat; absent when the user cannot read conversations (crm.leads.read).
+  chat?: { membershipId: string; canSend: boolean; canAssign: boolean };
+}
+
+// Chat column on the left, current opportunity content on the right (stacked on small screens).
+function WithChat({ chat, children }: { chat: ReactNode; children: ReactNode }) {
+  if (!chat) return <>{children}</>;
+  return <div className="app-opportunity-chat-layout"><aside className="app-opportunity-chat">{chat}</aside><div className="app-opportunity-chat-main">{children}</div></div>;
 }
 
 type Draft = {
@@ -148,7 +158,7 @@ function temperatureLabel(value: OpportunityDetail["temperature"]): string {
   return "Não informada";
 }
 
-export function OpportunityDetailPage({ organizationId, timezone, canUpdate, canReadTask, canCreateTask, canUpdateTask, canReadVisit, canCreateVisit, canUpdateVisit, canReadProperties, canCreateProperty }: Props) {
+export function OpportunityDetailPage({ organizationId, timezone, canUpdate, canReadTask, canCreateTask, canUpdateTask, canReadVisit, canCreateVisit, canUpdateVisit, canReadProperties, canCreateProperty, chat }: Props) {
   const opportunityId = useMemo(readOpportunityId, []);
   const [detail, setDetail] = useState<OpportunityDetail | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -301,6 +311,7 @@ export function OpportunityDetailPage({ organizationId, timezone, canUpdate, can
 
       {error && <div className="app-inline-error">{error}</div>}
 
+      <WithChat chat={chat && <CrmChatPanel organizationId={organizationId} membershipId={chat.membershipId} canSend={chat.canSend} canAssign={chat.canAssign} target={{ kind: "opportunity", id: detail.id, name: detail.contact.name, phone: detail.contact.phone }} />}>
       <div className="app-opportunity-detail-grid">
         <form id="opportunity-edit-form" className="app-detail-panel" onSubmit={save}>
           <header><div><DocumentIcon /><strong>Informações</strong></div><span className={`app-status-chip app-status-chip--${detail.status}`}>{statusLabel(detail.status)}</span></header>
@@ -383,6 +394,7 @@ export function OpportunityDetailPage({ organizationId, timezone, canUpdate, can
           </li>)}
         </ol>}
       </section>
+      </WithChat>
       {taskModal !== undefined && opportunityId && <TaskModal organizationId={organizationId} task={taskModal} preset={{ opportunityId, contactId: detail.contact.id, title: `Próximo passo — ${detail.title}` }} onClose={() => setTaskModal(undefined)} onSaved={() => { setTaskModal(undefined); void load(); }} />}
       {visitModal !== undefined && opportunityId && <VisitModal organizationId={organizationId} timezone={timezone} visit={visitModal} preset={{ contactId: detail.contact.id, contactName: detail.contact.name, opportunityId, opportunityTitle: detail.title, ...(captureProperty ? { propertyId: captureProperty.id, propertyTitle: `${captureProperty.internalCode} · ${captureProperty.title}` } : {}), title: `Visita — ${detail.contact.name}` }} canReadContacts={false} canReadOpportunities={false} canReadProperties={canReadProperties} onClose={() => setVisitModal(undefined)} onSaved={() => { setVisitModal(undefined); void load(); }} />}
     </>

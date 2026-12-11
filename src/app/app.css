@@ -1411,3 +1411,25 @@ button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible
 .app-lead-meta-origin dd { margin: 3px 0 0; }
 @media (max-width: 1180px) { .app-leads-filter-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); } .app-leads-filter-bar .app-filter-search { grid-column: span 2; } }
 @media (max-width: 680px) { .app-leads-filter-bar, .app-lead-meta-origin dl { grid-template-columns: 1fr; } .app-leads-filter-bar .app-filter-search { grid-column: auto; } }
+
+/* Lead modal with CRM chat: chat on the left, lead data on the right; tabs on small screens. */
+.app-lead-detail-modal--chat { width: min(1240px, 100%); }
+.app-lead-detail-layout { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(320px, .9fr); align-items: start; }
+.app-lead-detail-chat { min-width: 0; padding: 16px; border-right: 1px solid var(--app-border); }
+.app-lead-detail-data { min-width: 0; }
+.app-lead-detail-tabs { display: none; gap: 6px; padding: 10px 16px 0; }
+.app-lead-detail-tabs button { flex: 1; padding: 8px; border: 1px solid var(--app-border); border-radius: 8px; background: var(--app-surface-soft); color: inherit; font: inherit; font-weight: 700; cursor: pointer; }
+.app-lead-detail-tabs button[aria-selected="true"] { border-color: var(--app-primary); color: var(--app-primary); }
+@media (max-width: 900px) {
+  .app-lead-detail-tabs { display: flex; }
+  .app-lead-detail-layout { grid-template-columns: 1fr; }
+  .app-lead-detail-chat { border-right: 0; }
+  .app-lead-detail-layout[data-pane="chat"] .app-lead-detail-data, .app-lead-detail-layout[data-pane="details"] .app-lead-detail-chat { display: none; }
+}
+/* Opportunity page with CRM chat */
+.app-opportunity-chat-layout { display: grid; grid-template-columns: minmax(340px, .85fr) minmax(0, 1.6fr); gap: 14px; align-items: start; }
+.app-opportunity-chat { position: sticky; top: 12px; min-width: 0; padding: 14px; border: 1px solid var(--app-border); border-radius: 12px; background: var(--app-surface); }
+.app-opportunity-chat-main { min-width: 0; }
+@media (max-width: 1100px) { .app-opportunity-chat-layout { grid-template-columns: 1fr; } .app-opportunity-chat { position: static; } }
+/* The modal pads every form; the chat composer and panes inside the lead modal keep their own spacing. */
+.app-modal .crm-chat .meta-composer { padding: 12px 0 0; }

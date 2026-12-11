@@ -50,7 +50,7 @@ const settle = () => new Promise(resolve => setImmediate(resolve));
 function ui({ list = async () => page(), detail = async () => lead, canManage = false, distribution = async () => ({ policies: [] }) } = {}) {
   const calls = [];
   const api = load('src/app/pages/LeadsPage.tsx', {
-    react, 'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'fragment' }, '../../auth/session': { clearAuthSession() {} }, '../../services/appApi': { AppApiError }, '../../services/crmApi': { META_LEAD_SOURCE: 'meta_lead_ads', listLeads: (org, filters) => { calls.push({ org, filters }); return list(org, filters); }, getLead: detail }, '../../services/organizationSettingsApi': { getOrganizationLeadDistribution: distribution }, '../icons': { GlobeIcon: 'globe', SearchIcon: 'search' },
+    react, 'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'fragment' }, '../../auth/session': { clearAuthSession() {} }, '../../services/appApi': { AppApiError }, '../../services/crmApi': { META_LEAD_SOURCE: 'meta_lead_ads', listLeads: (org, filters) => { calls.push({ org, filters }); return list(org, filters); }, getLead: detail }, '../../services/organizationSettingsApi': { getOrganizationLeadDistribution: distribution }, '../icons': { GlobeIcon: 'globe', SearchIcon: 'search' }, '../components/CrmChatPanel': { CrmChatPanel: () => null },
   }, { setTimeout: () => 1, clearTimeout() {} });
   return { calls, api, component: instance(api.LeadsPage({ organizationId: 'tenant-fixture', canManage })) };
 }
