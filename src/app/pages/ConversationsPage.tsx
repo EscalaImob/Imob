@@ -1,9 +1,9 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { AppApiError } from "../../services/appApi";
 import { getMetaStatus, requestMeta, type Channel, type MetaStatus } from "../../services/metaApi";
-import { assignConversation, closeConversation, isUuid, listConversations, listMessages, sendMessage, type ConversationFilters, type Message, type Page, type SendBlockedReason, type SendInput, type Thread, type ThreadStatus } from "../../services/conversationsApi";
+import { assignConversation, closeConversation, isUuid, linkConversation, listConversations, listMessages, sendMessage, type ConversationFilters, type Message, type Page, type SendBlockedReason, type SendInput, type Thread, type ThreadStatus } from "../../services/conversationsApi";
 import type { OrganizationMember } from "../../services/organizationSettingsApi";
-import type { ContactDetail, LeadDetail, OpportunityDetail } from "../../services/crmApi";
+import { listLeads, type ContactDetail, type LeadDetail, type OpportunityDetail } from "../../services/crmApi";
 import type { PropertyDetail } from "../../services/propertiesApi";
 import "./meta.css";
 
@@ -11,7 +11,7 @@ interface Props {
   organizationId: string; membershipId: string; canSend: boolean; canAssign: boolean;
   canReadMembers: boolean; canReadMeta: boolean; canReadContact: boolean; canReadOpportunity: boolean; canReadProperty: boolean;
 }
-const channelLabels: Record<Channel, string> = { instagram: "Instagram Direct", messenger: "Messenger", whatsapp: "WhatsApp" };
+export const channelLabels: Record<Channel, string> = { instagram: "Instagram Direct", messenger: "Messenger", whatsapp: "WhatsApp" };
 const messageLabels: Record<Message["status"], string> = { received: "Recebida", pending: "Pendente — confirmação não recebida", sent: "Enviada", delivered: "Entregue", read: "Lida", failed: "Falhou" };
 const reasons: Record<SendBlockedReason, string> = {
   FORBIDDEN: "Seu perfil não permite enviar mensagens.", CONVERSATION_CLOSED: "Conversa encerrada.",
@@ -47,10 +47,11 @@ export function chronological(previous: Message[], incoming: Message[]): Message
   return [...unique.values()].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt) || a.id.localeCompare(b.id));
 }
 const dateLabel = (value: string | null) => value ? new Date(value).toLocaleString("pt-BR") : "Não informado";
-const participant = (thread: Thread) => thread.participantName?.trim() || "Participante sem nome informado";
+// WhatsApp identifies people by phone number; show it when Meta gives no name.
+export const participant = (thread: Thread) => thread.participantName?.trim() || (thread.channel === "whatsapp" && /^\d{8,15}$/u.test(thread.externalThreadId) ? `+${thread.externalThreadId}` : "Participante sem nome informado");
 type Attempt = SendInput & { uncertain: boolean; conflict?: boolean };
-type ReadState<T> = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; value: T };
-function useRead<T>(key: string, enabled: boolean, read: (signal: AbortSignal) => Promise<T>): ReadState<T> | null {
+export type ReadState<T> = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; value: T };
+export function useRead<T>(key: string, enabled: boolean, read: (signal: AbortSignal) => Promise<T>): ReadState<T> | null {
   const [result, setResult] = useState<{ key: string; result: ReadState<T> } | null>(null);
   useEffect(() => {
     if (!enabled) return;
@@ -66,7 +67,7 @@ function useRead<T>(key: string, enabled: boolean, read: (signal: AbortSignal) =
   }, [key, enabled]);
   return enabled ? result?.key === key ? result.result : { state: "loading" } : null;
 }
-function ErrorText({ message }: { message: string }) { return <p className="meta-chat-error" role="alert">{message}</p>; }
+export function ErrorText({ message }: { message: string }) { return <p className="meta-chat-error" role="alert">{message}</p>; }
 
 export function ConversationsPage(props: Props) {
   // Includes all relevant grants: no old list, message, lookup or retry state on tenant/actor/grant changes.
@@ -130,11 +131,15 @@ function ConnectionNotice({ status }: { status: MetaStatus }) {
   if (status.connection.state !== "connected") return <p role="status">Conexão Meta indisponível ({({ pending: "pendente", expired: "expirada", revoked: "revogada", error: "com erro" } as Record<string, string>)[status.connection.state] ?? "desconectada"}).</p>;
   return <p className="meta-muted" role="status">Conexão Meta registrada · {status.mode === "test" ? "modo teste" : "modo live"}. O envio depende das permissões e do estado de cada conversa.</p>;
 }
-interface DetailProps extends Props {
+export type ChatAttempts = Map<string, Attempt>;
+export interface DetailProps extends Props {
   thread: Thread; members: OrganizationMember[]; memberName: (id: string | null) => string; connectionBlocked: boolean;
   attempts: Map<string, Attempt>; setBusy: (value: boolean) => void; onChanged: (thread: Thread) => void; onRefresh: () => void; onUnavailable: (message: string) => void;
+  // CRM chat (lead/opportunity screens): chat column only, with its own extra actions.
+  embedded?: { actions?: ReactNode; onTemplate?: () => void };
 }
-function ConversationDetail(props: DetailProps) {
+const POLL_MS = 15000;
+export function ConversationDetail(props: DetailProps) {
   const { organizationId: org, membershipId, thread, attempts } = props;
   const [history, setHistory] = useState<Message[]>([]);
   const [page, setPage] = useState<Page<Message> | null>(null);
@@ -176,19 +181,34 @@ function ConversationDetail(props: DetailProps) {
     }
   }
   useEffect(() => { void loadHistory(1); return () => { historyRequest.current?.abort(); historyRequest.current = null; }; }, []);
+  // New messages without a manual refresh: merge the newest page; never replaces older pages already loaded.
+  useEffect(() => {
+    const timer = globalThis.setInterval(() => {
+      if (!alive.current || historyRequest.current || active.current || document.hidden) return;
+      const controller = new AbortController(); historyRequest.current = controller;
+      void listMessages(org, thread.id, 1, 20, controller.signal).then(result => {
+        if (!controller.signal.aborted && alive.current) setHistory(previous => chronological(previous, result.items));
+      }, () => undefined).finally(() => { if (historyRequest.current === controller) historyRequest.current = null; });
+    }, POLL_MS);
+    return () => globalThis.clearInterval(timer);
+  }, []);
   const attempt = attempts.get(thread.id);
   const pending = history.some(m => m.direction === "outbound" && m.status === "pending");
   const reason = blockedReason(thread, props.canSend, membershipId, now) ?? (props.connectionBlocked ? reasons.CONNECTION_REVOKED : null);
   const blocked = reason ?? (stale ? "Atualize a conversa para verificar o estado atual." : null) ?? (pending ? "Há mensagem pendente de confirmação. Atualize o histórico antes de enviar." : null) ?? (attempt?.conflict ? "Conflito de idempotência. Não reenvie." : null);
   const canMutate = props.canAssign && thread.status === "open" && !stale;
+  // A broker may claim an unassigned conversation of a lead they manage (server re-checks).
+  const canClaim = props.canSend && thread.status === "open" && thread.assigneeMembershipId === null && thread.leadId !== null && !stale;
   async function mutate(action: "send" | "assign" | "close", membership: string | null = null) {
     // Synchronous lock, then fresh local window check; server remains authoritative.
     if (!alive.current || active.current || loading || historyRequest.current || historyError || stale) return;
     const text = draft.trim();
     if (action === "send") {
       if (blocked || blockedReason(thread, props.canSend, membershipId) || !text || text.length > 1000 || (attempt?.uncertain && attempt.text !== text)) return;
-    } else if (!canMutate || (action === "assign" && membership !== null && membership !== membershipId && !props.members.some(m => m.membershipId === membership))) return;
-    if (action !== "send" && !globalThis.confirm(action === "close" ? "Encerrar esta conversa?" : membership === null ? "Desatribuir esta conversa?" : "Confirmar a atribuição do atendimento?")) return;
+    } else if (action === "assign" && membership === membershipId && !canMutate) { if (!canClaim) return; }
+    else if (!canMutate || (action === "assign" && membership !== null && membership !== membershipId && !props.members.some(m => m.membershipId === membership))) return;
+    const selfClaim = action === "assign" && membership === membershipId && thread.assigneeMembershipId === null;
+    if (action !== "send" && !selfClaim && !globalThis.confirm(action === "close" ? "Encerrar esta conversa?" : membership === null ? "Desatribuir esta conversa?" : "Confirmar a atribuição do atendimento?")) return;
     const controller = new AbortController(); active.current = controller;
     setActing(true); props.setBusy(true); setActionError(null); setActionNotice("");
     try {
@@ -222,28 +242,34 @@ function ConversationDetail(props: DetailProps) {
       if (alive.current && !controller.signal.aborted) { setActing(false); props.setBusy(false); }
     }
   }
-  return <>
-    <section className="meta-panel meta-conversation-column meta-chat-column" aria-label="Chat">
-      <div className="meta-panel-heading"><div><h2>{participant(thread)}</h2><p className="meta-muted">{channelLabels[thread.channel]} · {thread.status === "open" ? "Aberta" : "Encerrada"}</p></div><button type="button" disabled={acting} onClick={props.onRefresh}>Atualizar chat</button></div>
+  const claimButton = thread.assigneeMembershipId !== membershipId && (canMutate || canClaim) ? <button type="button" disabled={acting || loading || !!historyError} onClick={() => void mutate("assign", membershipId)}>Assumir atendimento</button> : null;
+  const templateHint = props.embedded?.onTemplate && thread.channel === "whatsapp" && reason === reasons.WINDOW_CLOSED;
+  const chat = <section className="meta-panel meta-conversation-column meta-chat-column" aria-label="Chat">
+      <div className="meta-panel-heading"><div><h2><span className={`crm-channel crm-channel--${thread.channel}`}>{channelLabels[thread.channel]}</span> {participant(thread)}</h2><p className="meta-muted">{thread.status === "open" ? "Aberta" : "Encerrada"} · {props.memberName(thread.assigneeMembershipId)}</p></div><div className="crm-chat-actions">{props.embedded && claimButton}{props.embedded?.actions}<button type="button" disabled={acting} onClick={props.onRefresh}>Atualizar chat</button></div></div>
       {page && page.page < page.totalPages && <button type="button" disabled={loading || acting} onClick={() => void loadHistory(page.page + 1)}>Carregar mensagens anteriores</button>}
       {loading && <p role="status">Carregando mensagens…</p>}
       {historyError && <ErrorText message={historyError} />}
       <ol className="meta-chat-history" aria-label="Histórico em ordem cronológica">{history.map(m => <li key={m.id} className={`meta-message meta-message-${m.direction}`}><div><small>{m.direction === "inbound" ? "Participante" : "Atendimento"}</small><p>{m.text ?? "Conteúdo indisponível"}</p><small>{dateLabel(m.createdAt)} · {messageLabels[m.status]}</small></div></li>)}</ol>
       {!loading && !historyError && history.length === 0 && <div className="meta-conversation-empty">Nenhuma mensagem disponível.</div>}
-      {blocked && <p role="status" className="meta-chat-blocked">{blocked}</p>}
+      {blocked && <p role="status" className="meta-chat-blocked">{blocked}{templateHint && <> Para retomar o contato, <button type="button" className="crm-link-button" onClick={props.embedded?.onTemplate}>envie um modelo aprovado</button>.</>}</p>}
       {actionError && <ErrorText message={actionError} />}{actionNotice && <p role="status">{actionNotice}</p>}
       {attempt?.uncertain && <p role="status">Não foi possível confirmar a tentativa. Uma nova tentativa explícita usará o mesmo texto e a mesma chave; não envie uma cópia.</p>}
       <form className="meta-composer" onSubmit={e => { e.preventDefault(); void mutate("send"); }}>
-        <label htmlFor="meta-message">Mensagem</label><textarea id="meta-message" rows={3} maxLength={1000} value={draft} disabled={!!blocked || acting || loading || !!historyError || !!attempt?.uncertain} onChange={e => { const value = e.target.value; if (attempt && attempt.text !== value.trim()) attempts.delete(thread.id); setDraft(value); }} placeholder="Escreva sua resposta" />
+        <label htmlFor={`meta-message-${thread.id}`}>Mensagem</label><textarea id={`meta-message-${thread.id}`} rows={3} maxLength={1000} value={draft} disabled={!!blocked || acting || loading || !!historyError || !!attempt?.uncertain} onChange={e => { const value = e.target.value; if (attempt && attempt.text !== value.trim()) attempts.delete(thread.id); setDraft(value); }} placeholder="Escreva sua resposta" />
         <small>{draft.length}/1000</small><button type="submit" className="app-primary-button" disabled={!!blocked || acting || loading || !!historyError || !draft.trim() || draft.trim().length > 1000}>{acting ? "Processando…" : attempt ? "Tentar novamente" : "Enviar"}</button>
       </form>
-    </section>
+    </section>;
+  if (props.embedded) return chat;
+  return <>
+    {chat}
     <section className="meta-panel meta-conversation-column" aria-label="Ficha do contato">
       <h2>Ficha do contato</h2><dl className="meta-chat-facts"><dt>Participante</dt><dd>{participant(thread)}</dd><dt>Responsável</dt><dd>{props.memberName(thread.assigneeMembershipId)}</dd><dt>Janela de resposta</dt><dd>{dateLabel(thread.windowEndsAt)}</dd><dt>Opt-out</dt><dd>{thread.optOut ? "Registrado" : "Não registrado (não presume consentimento)"}</dd></dl>
       <h3>Vínculos CRM</h3><LinkedRecord key={`contact:${thread.contactId}`} org={org} id={thread.contactId} allowed={props.canReadContact} label="Contato" kind="contact" />
       <LinkedRecord key={`lead:${thread.leadId}`} org={org} id={thread.leadId} allowed label="Lead" kind="lead" />
+      {props.canSend && thread.status === "open" && !stale && <LeadLinker org={org} thread={thread} onLinked={props.onRefresh} />}
       <LinkedRecord key={`opportunity:${thread.opportunityId}`} org={org} id={thread.opportunityId} allowed={props.canReadOpportunity} label="Oportunidade" kind="opportunity" />
       <LinkedRecord key={`property:${thread.propertyId}`} org={org} id={thread.propertyId} allowed={props.canReadProperty} label="Imóvel" kind="property" />
+      {!canMutate && claimButton}
       {canMutate && <div className="meta-chat-filters"><h3>Atendimento humano</h3><label>Responsável<select value={assignee} disabled={acting || loading || !!historyError} onChange={e => setAssignee(e.target.value)}><option value="">Sem responsável</option><option value={membershipId}>Você</option>{props.members.filter(m => m.membershipId !== membershipId).map(m => <option key={m.membershipId} value={m.membershipId}>{m.displayName || m.membershipId}</option>)}{assignee && assignee !== membershipId && !props.members.some(m => m.membershipId === assignee) && <option value={assignee} disabled>{assignee}</option>}</select></label>
         <button type="button" disabled={acting || loading || !!historyError || (assignee !== "" && assignee !== membershipId && !props.members.some(m => m.membershipId === assignee))} onClick={() => void mutate("assign", assignee || null)}>Confirmar atribuição</button><button type="button" disabled={acting || loading || !!historyError} onClick={() => void mutate("assign", membershipId)}>Assumir atendimento</button><button type="button" disabled={acting || loading || !!historyError} onClick={() => void mutate("close")}>Encerrar conversa</button></div>}
     </section>
@@ -263,4 +289,27 @@ async function linkedName(org: string, id: string, kind: "contact" | "lead" | "o
 function LinkedRecord({ org, id, allowed, label, kind }: { org: string; id: string | null; allowed: boolean; label: string; kind: "contact" | "lead" | "opportunity" | "property" }) {
   const result = useRead(`${org}:${id}:${kind}`, allowed && id !== null, signal => linkedName(org, id!, kind, signal));
   return <div className="meta-chat-link"><strong>{label}</strong><p>{!allowed || !id ? "Não vinculado ou indisponível" : result?.state === "loading" ? "Consultando vínculo…" : result?.state === "ready" ? result.value || id : result?.state === "error" ? "Vínculo indisponível" : id}</p></div>;
+}
+// Manual link to a CRM lead: needed for Instagram/Messenger, which carry no phone number.
+function LeadLinker({ org, thread, onLinked }: { org: string; thread: Thread; onLinked: () => void }) {
+  const [search, setSearch] = useState("");
+  const [query, setQuery] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => { const t = globalThis.setTimeout(() => setQuery(search.trim()), 300); return () => globalThis.clearTimeout(t); }, [search]);
+  const results = useRead(`leads:${org}:${query}`, query.length >= 2, () => listLeads(org, { search: query, page: 1 }));
+  async function link(leadId: string | null) {
+    if (busy || (leadId === null && !globalThis.confirm("Desvincular esta conversa do lead?"))) return;
+    setBusy(true); setError(null);
+    try { await linkConversation(org, thread.id, { leadId, opportunityId: null }); onLinked(); }
+    catch (e) { setError(conversationError(e)); setBusy(false); }
+  }
+  return <div className="meta-chat-filters crm-lead-linker">
+    <label>{thread.leadId ? "Trocar lead vinculado" : "Vincular a um lead"}<input type="search" value={search} disabled={busy} onChange={e => setSearch(e.target.value)} placeholder="Nome, e-mail ou telefone" /></label>
+    {results?.state === "loading" && <p role="status">Buscando leads…</p>}
+    {results?.state === "error" && <ErrorText message={results.message} />}
+    {results?.state === "ready" && (results.value.items.length === 0 ? <p className="meta-muted">Nenhum lead encontrado.</p> : <ul className="crm-pick-list">{results.value.items.slice(0, 8).map(l => <li key={l.id}><span><strong>{l.name}</strong><small>{l.phone || l.email || "Sem contato"}</small></span><button type="button" disabled={busy || l.id === thread.leadId} onClick={() => void link(l.id)}>{l.id === thread.leadId ? "Vinculado" : "Vincular"}</button></li>)}</ul>)}
+    {thread.leadId && <button type="button" disabled={busy} onClick={() => void link(null)}>Desvincular lead</button>}
+    {error && <ErrorText message={error} />}
+  </div>;
 }

@@ -2403,6 +2403,11 @@ export function App() {
                 canCreateVisit={canCreateVisit}
                 canUpdateVisit={canUpdateVisit}
                 canReadProperties={canReadProperties}
+                chat={hasPermissionAtScope(bootstrap, "crm.leads.read", "own") ? {
+                  membershipId: activeOrganization.membershipId,
+                  canSend: hasPermissionAtScope(bootstrap, "crm.leads.manage", "own"),
+                  canAssign: hasPermissionAtScope(bootstrap, "crm.leads.manage", "organization"),
+                } : undefined}
                 canCreateProperty={canCreateProperty}
               />
             ) : (
@@ -2479,6 +2484,10 @@ export function App() {
               <LeadsPage
                 organizationId={activeOrganization.id}
                 canManage={canManageLeads}
+                chat={{
+                  membershipId: activeOrganization.membershipId,
+                  canAssign: hasPermissionAtScope(bootstrap, "crm.leads.manage", "organization"),
+                }}
               />
             ) : (
               <ModuleAccessDenied title="Leads do site" />

@@ -31,7 +31,11 @@ export interface Message {
   createdAt: string;
 }
 export interface Page<T> { items: T[]; page: number; pageSize: number; totalItems: number; totalPages: number }
-export interface ConversationFilters { channel?: Channel; status?: ThreadStatus; assigneeMembershipId?: string; page?: number; pageSize?: number }
+export interface ConversationFilters {
+  channel?: Channel; status?: ThreadStatus; assigneeMembershipId?: string; page?: number; pageSize?: number;
+  // CRM views (at most one): conversations of a lead/opportunity, WhatsApp suggestions for a lead, or unlinked ones.
+  leadId?: string; opportunityId?: string; suggestedForLeadId?: string; unlinked?: boolean;
+}
 export interface SendInput { text: string; idempotencyKey: string }
 export const isUuid = (value: unknown): value is string => typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu.test(value);
 const record = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
@@ -70,8 +74,12 @@ function path(id: string) {
   return `/meta/conversations/${encodeURIComponent(id)}`;
 }
 export async function listConversations(org: string, filters: ConversationFilters = {}, signal?: AbortSignal): Promise<Page<Thread>> {
-  const { page = 1, pageSize = 20, channel, status, assigneeMembershipId } = filters;
+  const { page = 1, pageSize = 20, channel, status, assigneeMembershipId, leadId, opportunityId, suggestedForLeadId, unlinked } = filters;
   const q = paging(page, pageSize);
+  const crm = { leadId, opportunityId, suggestedForLeadId };
+  if ([leadId, opportunityId, suggestedForLeadId, unlinked || undefined].filter(v => v !== undefined).length > 1) return validation();
+  for (const [key, value] of Object.entries(crm)) if (value !== undefined) { if (!isUuid(value)) return validation(); q.set(key, value); }
+  if (unlinked) q.set("unlinked", "true");
   if (channel !== undefined) { if (!channels.includes(channel)) return validation(); q.set("channel", channel); }
   if (status !== undefined) { if (!statuses.includes(status)) return validation(); q.set("status", status); }
   if (assigneeMembershipId !== undefined) { if (!isUuid(assigneeMembershipId)) return validation(); q.set("assigneeMembershipId", assigneeMembershipId); }
@@ -100,3 +108,44 @@ export function assignConversation(org: string, id: string, membershipId: string
   return changeThread(org, id, "assign", { membershipId }, signal);
 }
 export const closeConversation = (org: string, id: string, signal?: AbortSignal) => changeThread(org, id, "close", {}, signal);
+
+// ---- CRM chat -----------------------------------------------------------------
+export interface WhatsappTemplate { name: string; language: string; category: string; header: string | null; body: string; footer: string | null; parameterCount: number }
+export interface StartInput { target: { leadId: string } | { opportunityId: string }; templateName: string; language: string; parameters: string[]; idempotencyKey: string }
+const isTemplate = (v: unknown): v is WhatsappTemplate => record(v) && typeof v.name === "string" && typeof v.language === "string" && typeof v.category === "string"
+  && nullableString(v.header) && typeof v.body === "string" && nullableString(v.footer) && integer(v.parameterCount, 0, 99);
+export async function linkConversation(org: string, id: string, target: { leadId: string | null; opportunityId: string | null }, signal?: AbortSignal): Promise<Thread> {
+  if (!nullableUuid(target.leadId) || !nullableUuid(target.opportunityId) || (target.leadId && target.opportunityId)) return validation();
+  const value = await requestMeta<unknown>(org, `${path(id)}/link`, signal, { leadId: target.leadId, opportunityId: target.opportunityId });
+  if (!isThread(value) || value.id !== id) return invalid();
+  return value;
+}
+export async function listWhatsappTemplates(org: string, signal?: AbortSignal): Promise<WhatsappTemplate[]> {
+  const value = await requestMeta<unknown>(org, "/meta/whatsapp/templates", signal);
+  if (!Array.isArray(value) || !value.every(isTemplate)) return invalid();
+  return value;
+}
+export async function startWhatsappConversation(org: string, input: StartInput, signal?: AbortSignal): Promise<{ threadId: string; message: Message }> {
+  const leadId = "leadId" in input.target ? input.target.leadId : null, opportunityId = "opportunityId" in input.target ? input.target.opportunityId : null;
+  if (!nullableUuid(leadId) || !nullableUuid(opportunityId) || !/^[A-Za-z0-9._:-]{1,128}$/u.test(input.idempotencyKey)) return validation();
+  const value = await requestMeta<unknown>(org, "/meta/conversations/start", signal, { leadId, opportunityId, templateName: input.templateName, language: input.language, parameters: input.parameters, idempotencyKey: input.idempotencyKey });
+  if (!record(value) || !isUuid(value.threadId) || !isMessage(value.message) || value.message.threadId !== value.threadId) return invalid();
+  return { threadId: value.threadId, message: value.message };
+}
+// Same numbers the backend tries for a phone (Brazilian ninth digit in both forms), for display/highlight only.
+export function whatsappNumbers(phone: string | null | undefined): string[] {
+  if (!phone) return [];
+  let digits = phone.replace(/\D/gu, "");
+  const international = /^\s*\+/u.test(phone) || digits.startsWith("00");
+  if (digits.startsWith("00")) digits = digits.slice(2);
+  else if (!international && /^0\d{10,11}$/u.test(digits)) digits = digits.slice(1);
+  if (!international && (digits.length === 10 || digits.length === 11)) digits = `55${digits}`;
+  if (digits.length < 8 || digits.length > 15) return [];
+  const out = [digits];
+  if (digits.startsWith("55")) {
+    const area = digits.slice(2, 4), local = digits.slice(4);
+    if (local.length === 9 && local.startsWith("9")) out.push(`55${area}${local.slice(1)}`);
+    else if (local.length === 8 && /^[6-9]/u.test(local)) out.push(`55${area}9${local}`);
+  }
+  return out;
+}

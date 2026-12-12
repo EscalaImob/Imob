@@ -78,3 +78,33 @@
 .meta-module .meta-d5 .meta-d5-consent { display: flex; align-items: flex-start; gap: 8px; }
 .meta-module .meta-d5 button { justify-self: start; white-space: normal; }
 .meta-module .meta-d5 button:disabled { opacity: .55; cursor: not-allowed; }
+
+/* CRM omnichannel chat (lead modal and opportunity page) */
+.crm-chat { gap: 10px; align-content: start; }
+.crm-chat .crm-chat-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
+.crm-chat .crm-chat-toolbar, .meta-chat-module .crm-chat-actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.crm-chat .crm-chat-toolbar button[aria-pressed="true"] { border-color: currentColor; outline: 1px solid currentColor; }
+.crm-chat .crm-chat-notice { margin: 0; padding: 6px 9px; border-radius: 7px; background: var(--app-surface-soft, #f7f7f8); }
+.crm-chat .crm-chat-state { display: grid; gap: 8px; justify-items: start; }
+.crm-chat .crm-chat-empty { display: grid; gap: 8px; justify-items: center; min-height: 220px; border: 1px dashed var(--app-border, #d6d9df); border-radius: 10px; }
+.crm-chat .crm-chat-empty span { max-width: 380px; }
+.crm-chat .crm-chat-tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+.crm-chat .crm-chat-tabs button { display: grid; gap: 2px; text-align: left; flex: 0 0 auto; max-width: 220px; }
+.crm-chat .crm-chat-tabs button[aria-selected="true"] { border-color: currentColor; outline: 1px solid currentColor; }
+.crm-chat .meta-chat-column { min-height: 420px; }
+.crm-chat .meta-chat-history { max-height: 46vh; }
+.crm-chat .crm-chat-pane { display: grid; gap: 10px; align-content: start; padding: 14px; border: 1px solid var(--app-border, #d6d9df); border-radius: 10px; background: var(--app-surface, #fff); }
+.crm-chat .crm-chat-pane h3 { margin: 0; }
+.crm-chat .crm-chat-pane__head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.crm-chat .crm-chat-pane__foot { display: flex; justify-content: flex-end; }
+.crm-chat .crm-field { display: grid; gap: 3px; font-weight: 600; }
+.crm-chat input, .meta-chat-module .crm-lead-linker input { min-width: 0; border: 1px solid var(--app-border, #d6d9df); border-radius: 7px; padding: 8px; color: inherit; background: var(--app-surface-soft, #f7f7f8); font: inherit; }
+.crm-chat .crm-template-preview { padding: 10px 12px; border-radius: 10px; border-inline-start: 3px solid #25d366; background: var(--app-surface-soft, #f7f7f8); white-space: pre-wrap; }
+.meta-chat-module .crm-pick-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 300px; overflow-y: auto; }
+.meta-chat-module .crm-pick-list li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 7px 9px; border: 1px solid var(--app-border, #d6d9df); border-radius: 8px; }
+.meta-chat-module .crm-pick-list li > span { display: grid; gap: 2px; min-width: 0; }
+.meta-chat-module .crm-link-button { border: 0 !important; padding: 0 !important; background: none !important; text-decoration: underline; cursor: pointer; font-weight: 700; }
+.crm-channel { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 10px; font-weight: 700; line-height: 1.6; color: #fff; vertical-align: middle; white-space: nowrap; }
+.crm-channel--whatsapp { background: #1f9d55; }
+.crm-channel--instagram { background: linear-gradient(90deg, #8a3ab9, #e1306c); }
+.crm-channel--messenger { background: #0866ff; }

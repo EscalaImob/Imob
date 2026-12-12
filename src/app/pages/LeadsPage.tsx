@@ -23,6 +23,10 @@ import {
   type OrganizationLeadDistributionSettings,
 } from "../../services/organizationSettingsApi";
 import { GlobeIcon, SearchIcon } from "../icons";
+import { CrmChatPanel } from "../components/CrmChatPanel";
+
+// Chat access inside the lead modal (CRM omnichannel). Absent: modal without the chat column.
+export interface LeadChatAccess { membershipId: string; canAssign: boolean }
 
 const statusLabels = new Map([
   ["new", "Novo"], ["in_progress", "Em atendimento"], ["converted", "Convertido"],
@@ -121,7 +125,7 @@ function LeadMetaOrigin({ item }: { item: LeadListItem }) {
 }
 
 // Fetch the existing CRM detail with the current tenant and read permission.
-function LeadDetailModal({ organizationId, leadId, canManage, onClose, onSaved }: { organizationId: string; leadId: string; canManage: boolean; onClose: () => void; onSaved: () => void }) {
+function LeadDetailModal({ organizationId, leadId, canManage, chat, onClose, onSaved }: { organizationId: string; leadId: string; canManage: boolean; chat?: LeadChatAccess; onClose: () => void; onSaved: () => void }) {
   const [item, setItem] = useState<LeadListItem | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -135,11 +139,12 @@ function LeadDetailModal({ organizationId, leadId, canManage, onClose, onSaved }
     });
     return () => { active = false; };
   }, [organizationId, leadId]);
-  if (item) return <LeadEditModal organizationId={organizationId} item={item} canManage={canManage} onClose={onClose} onSaved={onSaved} />;
+  if (item) return <LeadEditModal organizationId={organizationId} item={item} canManage={canManage} chat={chat} onClose={onClose} onSaved={onSaved} />;
   return <div className="app-modal-backdrop"><section className="app-modal" role="dialog" aria-modal="true" aria-label="Ficha do lead"><header className="app-modal__header"><h2>Ficha do lead</h2><button type="button" aria-label="Fechar ficha" onClick={onClose}>×</button></header><div className="app-modal__body">{error ? <div role="alert" className="app-inline-error">{error}</div> : <div role="status" className="app-list-loading">Carregando ficha...</div>}</div></section></div>;
 }
 
-function LeadEditModal({ organizationId, item, canManage, onClose, onSaved }: { organizationId: string; item: LeadListItem; canManage: boolean; onClose: () => void; onSaved: () => void }) {
+function LeadEditModal({ organizationId, item, canManage, chat, onClose, onSaved }: { organizationId: string; item: LeadListItem; canManage: boolean; chat?: LeadChatAccess; onClose: () => void; onSaved: () => void }) {
+  const [pane, setPane] = useState<"chat" | "details">("chat");
   const [name, setName] = useState(item.name);
   const [email, setEmail] = useState(item.email ?? "");
   const [phone, setPhone] = useState(item.phone ?? "");
@@ -154,15 +159,25 @@ function LeadEditModal({ organizationId, item, canManage, onClose, onSaved }: { 
     catch (saveError) { setError(saveError instanceof AppApiError ? saveError.message : "Não foi possível atualizar o lead."); }
     finally { setSaving(false); }
   }
-  return <div className="app-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !saving) onClose(); }}><section className="app-modal app-lead-detail-modal" role="dialog" aria-modal="true" aria-label="Ficha do lead"><header className="app-modal__header"><div><span className="app-section-eyebrow">Lead</span><h2>{canManage ? "Editar lead" : "Ficha do lead"}</h2></div><button type="button" aria-label="Fechar ficha" onClick={onClose} disabled={saving}>×</button></header><form onSubmit={submit}><div className="app-modal__body app-task-form-grid">{error && <div className="app-inline-error is-wide">{error}</div>}<LeadMetaOrigin item={item} /><label className="is-wide"><span>Nome *</span><input readOnly={!canManage} value={name} onChange={(event) => setName(event.target.value)} maxLength={200} required autoFocus /></label><label><span>E-mail</span><input readOnly={!canManage} type="email" value={email} onChange={(event) => setEmail(event.target.value)} maxLength={320} /></label><label><span>Telefone</span><input readOnly={!canManage} value={phone} onChange={(event) => setPhone(event.target.value)} maxLength={32} /></label><label className="is-wide"><span>Status</span><select value={status} onChange={(event) => setStatus(event.target.value as LeadStatus)} disabled={!canManage || item.status === "converted"}><option value="new">Novo</option><option value="in_progress">Em atendimento</option><option value="invalid">Inválido</option><option value="duplicate">Duplicado</option><option value="spam">Spam</option><option value="archived">Arquivado</option>{item.status === "converted" && <option value="converted">Convertido</option>}</select></label><label className="is-wide"><span>Mensagem</span><textarea readOnly={!canManage} value={message} onChange={(event) => setMessage(event.target.value)} rows={5} maxLength={4000} /></label></div><footer className="app-modal__footer"><button type="button" className="app-secondary-button" onClick={onClose} disabled={saving}>Fechar</button>{canManage && <button type="submit" className="app-primary-button" disabled={saving || !name.trim() || item.status === "converted"}>{saving ? "Salvando..." : "Salvar alterações"}</button>}</footer></form></section></div>;
+  const form = <form onSubmit={submit} className="app-lead-detail-form"><div className="app-modal__body app-task-form-grid">{error && <div className="app-inline-error is-wide">{error}</div>}<LeadMetaOrigin item={item} /><label className="is-wide"><span>Nome *</span><input readOnly={!canManage} value={name} onChange={(event) => setName(event.target.value)} maxLength={200} required autoFocus /></label><label><span>E-mail</span><input readOnly={!canManage} type="email" value={email} onChange={(event) => setEmail(event.target.value)} maxLength={320} /></label><label><span>Telefone</span><input readOnly={!canManage} value={phone} onChange={(event) => setPhone(event.target.value)} maxLength={32} /></label><label className="is-wide"><span>Status</span><select value={status} onChange={(event) => setStatus(event.target.value as LeadStatus)} disabled={!canManage || item.status === "converted"}><option value="new">Novo</option><option value="in_progress">Em atendimento</option><option value="invalid">Inválido</option><option value="duplicate">Duplicado</option><option value="spam">Spam</option><option value="archived">Arquivado</option>{item.status === "converted" && <option value="converted">Convertido</option>}</select></label><label className="is-wide"><span>Mensagem</span><textarea readOnly={!canManage} value={message} onChange={(event) => setMessage(event.target.value)} rows={5} maxLength={4000} /></label></div><footer className="app-modal__footer"><button type="button" className="app-secondary-button" onClick={onClose} disabled={saving}>Fechar</button>{canManage && <button type="submit" className="app-primary-button" disabled={saving || !name.trim() || item.status === "converted"}>{saving ? "Salvando..." : "Salvar alterações"}</button>}</footer></form>;
+  const header = <header className="app-modal__header"><div><span className="app-section-eyebrow">Lead</span><h2>{canManage ? "Editar lead" : "Ficha do lead"}</h2></div><button type="button" aria-label="Fechar ficha" onClick={onClose} disabled={saving}>×</button></header>;
+  return <div className="app-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !saving) onClose(); }}><section className={`app-modal app-lead-detail-modal${chat ? " app-lead-detail-modal--chat" : ""}`} role="dialog" aria-modal="true" aria-label="Ficha do lead">{header}
+    {chat ? <>
+      <div className="app-lead-detail-tabs" role="tablist" aria-label="Seções da ficha"><button type="button" role="tab" aria-selected={pane === "chat"} onClick={() => setPane("chat")}>Conversa</button><button type="button" role="tab" aria-selected={pane === "details"} onClick={() => setPane("details")}>Dados do lead</button></div>
+      <div className="app-lead-detail-layout" data-pane={pane}>
+        <div className="app-lead-detail-chat"><CrmChatPanel organizationId={organizationId} membershipId={chat.membershipId} canSend={canManage} canAssign={chat.canAssign} target={{ kind: "lead", id: item.id, name: item.name, phone: item.phone }} /></div>
+        <div className="app-lead-detail-data">{form}</div>
+      </div>
+    </> : form}
+  </section></div>;
 }
 
-export function LeadsPage({ organizationId, canManage }: { organizationId: string; canManage: boolean }) {
+export function LeadsPage({ organizationId, canManage, chat }: { organizationId: string; canManage: boolean; chat?: LeadChatAccess }) {
   // Discard previous-tenant data, selection and pending forms on context changes.
-  return <TenantLeadsPage key={`${organizationId}:${canManage}`} organizationId={organizationId} canManage={canManage} />;
+  return <TenantLeadsPage key={`${organizationId}:${canManage}:${chat?.membershipId}:${chat?.canAssign}`} organizationId={organizationId} canManage={canManage} chat={chat} />;
 }
 
-function TenantLeadsPage({ organizationId, canManage }: { organizationId: string; canManage: boolean }) {
+function TenantLeadsPage({ organizationId, canManage, chat }: { organizationId: string; canManage: boolean; chat?: LeadChatAccess }) {
   const [listResult, setData] = useState<LeadListResult | null>(null);
   const [loadedKey, setLoadedKey] = useState("");
   const [distribution, setDistribution] = useState<OrganizationLeadDistributionSettings | null>(null);
@@ -357,7 +372,7 @@ function TenantLeadsPage({ organizationId, canManage }: { organizationId: string
           </>
         ) : <div className="app-list-empty"><GlobeIcon /><strong>{filtered ? "Nenhum lead encontrado" : "Nenhum lead recebido ainda"}</strong><span>{filtered ? "Ajuste ou limpe os filtros para tentar novamente." : "Os formulários do site e da integração Meta alimentarão esta fila preservando intenção, origem e contexto."}</span></div>}
       </section>
-      {editingLeadId && <LeadDetailModal key={editingLeadId} organizationId={organizationId} leadId={editingLeadId} canManage={canManage} onClose={() => setEditingLeadId(null)} onSaved={() => { setEditingLeadId(null); setSelectedLeadId(""); setActionMessage({ type: "success", text: "Lead atualizado com sucesso." }); setReloadKey((value) => value + 1); }} />}
+      {editingLeadId && <LeadDetailModal key={editingLeadId} organizationId={organizationId} leadId={editingLeadId} canManage={canManage} chat={chat} onClose={() => setEditingLeadId(null)} onSaved={() => { setEditingLeadId(null); setSelectedLeadId(""); setActionMessage({ type: "success", text: "Lead atualizado com sucesso." }); setReloadKey((value) => value + 1); }} />}
       {creatingLead && <LeadCreateModal organizationId={organizationId} onClose={() => setCreatingLead(false)} onSaved={() => { setCreatingLead(false); setReloadKey((value) => value + 1); }} />}
     </>
   );
